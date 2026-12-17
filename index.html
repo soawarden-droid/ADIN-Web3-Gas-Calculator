@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADIN Web3 Gas Calculator — wei, gwei, ETH and gas fees in simple words</title>
+<meta name="description" content="Exact wei/gwei/ETH converter, Ethereum gas fee calculator (legacy and EIP-1559), and EIP-55 address checker. Offline, private, simple words.">
+<style>
+:root{--bg:#0b1020;--card:#141b33;--card2:#1a2342;--ink:#eef1ff;--mut:#a7b0d4;--acc:#7c8cff;--acc2:#37d99a;--warn:#ffb84d;--bad:#ff7a7a;--line:#28335e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{padding:28px 16px 8px;text-align:center}
+header .brand{letter-spacing:.35em;font-size:12px;color:var(--acc);font-weight:700}
+h1{margin:6px 0 4px;font-size:clamp(26px,5vw,40px)}
+header p{color:var(--mut);max-width:680px;margin:0 auto}
+main{max-width:920px;margin:0 auto;padding:16px}
+nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0}
+nav button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-size:15px;cursor:pointer}
+nav button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+section{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px}
+section.on{display:block}
+h2{margin-top:0;font-size:22px}h3{margin-bottom:6px}
+.simple{background:var(--card2);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;color:var(--ink)}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px;font-weight:600}
+input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0d1330;color:var(--ink);font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);word-break:break-all}
+th{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+td.num{font-family:ui-monospace,Menlo,Consolas,monospace}
+tr.hl td{background:rgba(124,140,255,.14);font-weight:700}
+.big{font-size:clamp(20px,4vw,30px);font-weight:800;margin:14px 0 2px;word-break:break-all}
+.sub{color:var(--mut)}
+.err{color:var(--bad);font-weight:600;margin-top:10px;min-height:1.2em}
+.warn{color:var(--warn);font-weight:600}
+.ok{color:var(--acc2);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chips button{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:14px}
+.chips button:hover{border-color:var(--acc)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+footer{text-align:center;color:var(--mut);padding:10px 16px 34px;font-size:14px}
+.quizopt{display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:16px;cursor:pointer}
+.quizopt.right{border-color:var(--acc2);background:rgba(55,217,154,.15)}
+.quizopt.wrong{border-color:var(--bad);background:rgba(255,122,122,.12)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">A D I N</div>
+  <h1>Web3 Gas Calculator</h1>
+  <p>Wei, gwei and ETH — and what a transaction really costs — in simple words. Exact maths, no rounding tricks. Works fully offline; nothing you type leaves this device.</p>
+</header>
+<main>
+<nav id="tabs">
+  <button data-t="convert" class="on">Convert units</button>
+  <button data-t="gas">Gas fee</button>
+  <button data-t="addr">Check an address</button>
+  <button data-t="learn">Learn + quiz</button>
+</nav>
+
+<section id="tab-convert" class="on">
+  <h2>Convert wei ⇄ gwei ⇄ ETH</h2>
+  <p class="simple"><b>Simple words:</b> wei is the smallest coin — like one cent, but much smaller. 1 ETH = 1,000,000,000 gwei = 1,000,000,000,000,000,000 wei. Gas prices are usually written in gwei.</p>
+  <div class="row">
+    <div><label for="amt">Amount</label><input id="amt" inputmode="decimal" value="1.5"></div>
+    <div><label for="fromUnit">Unit</label><select id="fromUnit"></select></div>
+  </div>
+  <div class="chips" id="quickAmts">
+    <button data-a="21000" data-u="gwei">21,000 gwei</button>
+    <button data-a="0.001" data-u="ether">0.001 ETH</button>
+    <button data-a="1000000000" data-u="wei">1,000,000,000 wei</button>
+    <button data-a="1" data-u="ether">1 ETH</button>
+  </div>
+  <div class="err" id="convErr"></div>
+  <table><thead><tr><th>Unit</th><th>Amount (exact)</th><th>Also called</th></tr></thead><tbody id="convBody"></tbody></table>
+  <p class="sub">Hex form (what contracts and raw transactions use): <span class="mono" id="hexOut">—</span></p>
+</section>
+
+<section id="tab-gas">
+  <h2>What will this transaction cost?</h2>
+  <p class="simple"><b>Simple words:</b> gas is like a taxi meter. <b>Gas units</b> = how far you travel (a simple ETH send is always 21,000). <b>Gas price</b> = the price per step, in gwei. Fee = units × price. You pay the fee even if the transaction fails.</p>
+  <label>Common jobs (typical gas units — real cost can differ)</label>
+  <div class="chips" id="presets"></div>
+  <div class="row">
+    <div><label for="gasUnits">Gas units</label><input id="gasUnits" inputmode="numeric" value="21000"></div>
+    <div><label for="ethPrice">ETH price in USD (you type it — we invent nothing)</label><input id="ethPrice" inputmode="decimal" placeholder="e.g. 3000"></div>
+  </div>
+  <label>Fee style</label>
+  <div class="chips" id="feeStyle">
+    <button data-s="eip1559" class="on" style="border-color:var(--acc)">Modern (EIP-1559)</button>
+    <button data-s="legacy">Old style (one price)</button>
+  </div>
+  <div id="eipFields">
+    <div class="row">
+      <div><label for="baseFee">Base fee (gwei) — set by the network</label><input id="baseFee" inputmode="decimal" value="12"></div>
+      <div><label for="tip">Priority tip (gwei) — your thank-you to the validator</label><input id="tip" inputmode="decimal" value="1.5"></div>
+    </div>
+    <label for="maxFee">Max fee you allow (gwei) — you never pay more than this</label>
+    <input id="maxFee" inputmode="decimal" value="30">
+  </div>
+  <div id="legacyFields" style="display:none">
+    <label for="gasPrice">Gas price (gwei)</label>
+    <input id="gasPrice" inputmode="decimal" value="20">
+  </div>
+  <div class="err" id="gasErr"></div>
+  <div class="big" id="gasBig">—</div>
+  <div class="sub" id="gasSub"></div>
+  <div id="gasWarn" class="warn"></div>
+  <h3>Can I afford it?</h3>
+  <div class="row">
+    <div><label for="sendAmt">ETH you want to send (0 if none)</label><input id="sendAmt" inputmode="decimal" value="0.1"></div>
+    <div><label for="balance">Your balance (ETH)</label><input id="balance" inputmode="decimal" placeholder="e.g. 0.12"></div>
+  </div>
+  <p id="affordOut" class="sub">Type your balance to check send amount + fee together.</p>
+  <h3>Reverse: my budget → highest gas price</h3>
+  <label for="budgetUsd">Fee budget in USD</label>
+  <input id="budgetUsd" inputmode="decimal" placeholder="e.g. 2">
+  <p id="budgetOut" class="sub">Needs the ETH price above. Tells you the most gwei you can offer and stay inside the budget.</p>
+</section>
+
+<section id="tab-addr">
+  <h2>Check an Ethereum address</h2>
+  <p class="simple"><b>Simple words:</b> an address is 0x + 40 characters. The mix of BIG and small letters is a built-in spelling check (EIP-55 checksum): if one letter's case is wrong, the address was probably copied wrong. This checker verifies it exactly. It cannot tell you who owns an address, and a valid address can still be the <i>wrong person's</i> address — always compare the first and last characters with the source.</p>
+  <label for="addrIn">Address</label>
+  <input id="addrIn" class="mono" placeholder="0x…" autocomplete="off" spellcheck="false">
+  <div class="chips">
+    <button id="addrDemo">Try a correct example</button>
+    <button id="addrDemoBad">Try one with a typo</button>
+  </div>
+  <div id="addrOut" style="margin-top:14px"></div>
+</section>
+
+<section id="tab-learn">
+  <h2>Learn in simple words</h2>
+  <p><b>Wei</b> — the smallest unit. Computers count in wei because it is always a whole number; no fractions, no rounding.</p>
+  <p><b>Gwei</b> — one billion wei. Gas prices live here because the numbers stay human-sized: “20 gwei” instead of “20,000,000,000 wei”.</p>
+  <p><b>Gas units</b> — how much work your transaction asks the network to do. Sending ETH: 21,000. Token transfers and swaps: more, because a contract program runs.</p>
+  <p><b>Base fee</b> — the network's price per gas unit right now. It rises when blocks are full and falls when they are empty. It is burned (destroyed), not paid to anyone.</p>
+  <p><b>Priority tip</b> — a small extra you offer so your transaction is picked sooner.</p>
+  <p><b>Max fee</b> — your safety cap. If base fee + tip is below your cap, you pay only base fee + tip and the rest is refunded automatically. If the base fee jumps above your cap, your transaction waits instead of overpaying.</p>
+  <p><b>Failed transactions still cost gas</b> — the work was done, even if the result was “no”. That is why checking an address and estimating first matters.</p>
+  <h3>Quick quiz</h3>
+  <div id="quizBox"></div>
+  <div class="chips"><button id="quizNew">New quiz</button></div>
+</section>
+</main>
+<footer>Built by ADIN — adin-company.netlify.app<br>Educational tool. Not financial advice. Gas presets are typical values, not promises; always check the fee your wallet shows before you sign.</footer>
+<script>
+// CORE-START
+"use strict";
+const UNITS=[
+ {id:"wei",name:"wei",also:"—",exp:0,note:"smallest unit"},
+ {id:"kwei",name:"kwei",also:"babbage",exp:3,note:""},
+ {id:"mwei",name:"mwei",also:"lovelace",exp:6,note:""},
+ {id:"gwei",name:"gwei",also:"shannon",exp:9,note:"gas prices live here"},
+ {id:"szabo",name:"szabo",also:"microether (µETH)",exp:12,note:""},
+ {id:"finney",name:"finney",also:"milliether (mETH)",exp:15,note:""},
+ {id:"ether",name:"ETH",also:"ether",exp:18,note:"the coin itself"},
+ {id:"kether",name:"kether",also:"grand",exp:21,note:"1,000 ETH"}
+];
+const GAS_PRESETS=[
+ {label:"Send ETH",units:21000,note:"always exactly 21,000"},
+ {label:"Token approve",units:46000,note:"typical"},
+ {label:"Token transfer (ERC-20)",units:65000,note:"typical"},
+ {label:"NFT mint",units:120000,note:"typical, varies a lot"},
+ {label:"DEX swap",units:150000,note:"typical, varies by route"},
+ {label:"Deploy small contract",units:500000,note:"typical, varies a lot"}
+];
+function parseDecimal(str){
+  if(typeof str!=="string") throw new Error("Type a number.");
+  const s=str.trim().replace(/,/g,"").replace(/_/g,"");
+  if(s==="") throw new Error("Type a number.");
+  if(!/^-?(\d+(\.\d*)?|\.\d+)$/.test(s)) throw new Error("That is not a plain number: "+str);
+  const neg=s[0]==="-";const body=neg?s.slice(1):s;
+  const dot=body.indexOf(".");
+  const intPart=dot<0?body:body.slice(0,dot);
+  const fracPart=dot<0?"":body.slice(dot+1);
+  let digits=BigInt((intPart||"0")+fracPart);
+  if(neg)digits=-digits;
+  return {digits:digits,scale:fracPart.length};
+}
+function toWei(amountStr,unitExp){
+  const p=parseDecimal(amountStr);
+  if(p.digits<0n) throw new Error("Amount cannot be negative.");
+  const shift=unitExp-p.scale;
+  if(shift>=0) return p.digits*(10n**BigInt(shift));
+  const div=10n**BigInt(-shift);
+  if(p.digits%div!==0n) throw new Error("Too many decimal places — that is smaller than 1 wei, and wei cannot be split.");
+  return p.digits/div;
+}
+function formatWei(wei,unitExp){
+  const neg=wei<0n;let s=(neg?-wei:wei).toString();
+  if(unitExp===0) return (neg?"-":"")+s;
+  s=s.padStart(unitExp+1,"0");
+  const intPart=s.slice(0,s.length-unitExp);
+  const frac=s.slice(s.length-unitExp).replace(/0+$/,"");
+  return (neg?"-":"")+intPart+(frac?"."+frac:"");
+}
+function groupDigits(decStr){
+  const neg=decStr[0]==="-";const body=neg?decStr.slice(1):decStr;
+  const dot=body.indexOf(".");
+  const intPart=dot<0?body:body.slice(0,dot);
+  const rest=dot<0?"":body.slice(dot);
+  return (neg?"-":"")+intPart.replace(/\B(?=(\d{3})+(?!\d))/g,",")+rest;
+}
+function convertAll(amountStr,fromId){
+  const from=UNITS.find(u=>u.id===fromId);
+  if(!from) throw new Error("Unknown unit: "+fromId);
+  const wei=toWei(amountStr,from.exp);
+  return {wei:wei,rows:UNITS.map(u=>({id:u.id,name:u.name,also:u.also,value:formatWei(wei,u.exp)}))};
+}
+function weiToHex(wei){return "0x"+wei.toString(16);}
+function hexToWei(hex){
+  const s=String(hex).trim().toLowerCase();
+  if(!/^0x[0-9a-f]+$/.test(s)) throw new Error("Hex must look like 0x followed by 0-9 / a-f.");
+  return BigInt(s);
+}
+function parseGasUnits(str){
+  const s=String(str).trim().replace(/,/g,"");
+  if(!/^\d+$/.test(s)) throw new Error("Gas units must be a whole number.");
+  const n=BigInt(s);
+  if(n<=0n) throw new Error("Gas units must be more than zero.");
+  if(n>100000000n) throw new Error("Gas units look far too large — check the number.");
+  return n;
+}
+function gasFeeWei(gasUnits,priceGweiStr){
+  return gasUnits*toWei(priceGweiStr,9);
+}
+function eip1559(gasUnitsStr,baseGwei,tipGwei,maxFeeGwei){
+  const units=parseGasUnits(gasUnitsStr);
+  const base=toWei(baseGwei,9),tip=toWei(tipGwei,9),max=toWei(maxFeeGwei,9);
+  const wanted=base+tip;
+  const effective=wanted<max?wanted:max;
+  return {
+    units:units,baseWei:base,tipWei:tip,maxWei:max,
+    effectiveWeiPerUnit:effective,
+    expectedFeeWei:units*effective,
+    maxFeeWei:units*max,
+    refundWei:units*(max-effective),
+    capped:wanted>max,
+    stuck:max<base
+  };
+}
+function legacyFee(gasUnitsStr,priceGwei){
+  const units=parseGasUnits(gasUnitsStr);
+  const price=toWei(priceGwei,9);
+  return {units:units,priceWeiPerUnit:price,feeWei:units*price};
+}
+function usdExact(wei,priceStr){
+  const p=parseDecimal(priceStr);
+  if(p.digits<0n) throw new Error("ETH price cannot be negative.");
+  // value = wei/10^18 * digits/10^scale  -> exact decimal string
+  const num=wei*p.digits;const denExp=18+p.scale;
+  return formatWei(num,denExp);
+}
+function formatUSD(wei,priceStr){
+  const exact=usdExact(wei,priceStr);
+  const p=parseDecimal(exact);
+  const centsScale=2;
+  let scaled;
+  if(p.scale<=centsScale){scaled=p.digits*(10n**BigInt(centsScale-p.scale));}
+  else{
+    const div=10n**BigInt(p.scale-centsScale);
+    const q=p.digits/div;const r=p.digits%div;
+    scaled=(r*2n>=div)?q+1n:q; // round half up
+  }
+  if(scaled===0n&&p.digits>0n){
+    // tiny but real: show up to 6 decimals instead of a lying $0.00
+    const t=exact.slice(0,exact.indexOf(".")+7).replace(/0+$/,"").replace(/\.$/,"");
+    return "$"+groupDigits(t);
+  }
+  const cents=formatWei(scaled,2);
+  return "$"+groupDigits(cents.includes(".")?cents.padEnd(cents.indexOf(".")+3,"0"):cents+".00");
+}
+function maxGasPriceGwei(budgetUsdStr,priceStr,gasUnitsStr){
+  const units=parseGasUnits(gasUnitsStr);
+  const budget=parseDecimal(budgetUsdStr);
+  const price=parseDecimal(priceStr);
+  if(budget.digits<=0n) throw new Error("Budget must be more than zero.");
+  if(price.digits<=0n) throw new Error("ETH price must be more than zero.");
+  // budgetEthWei = budgetUsd/price * 10^18, floored; then per-unit gwei floored
+  const num=budget.digits*(10n**18n)*(10n**BigInt(price.scale));
+  const den=(10n**BigInt(budget.scale))*price.digits;
+  const budgetWei=num/den;
+  const perUnitWei=budgetWei/units;
+  return {budgetWei:budgetWei,perUnitWei:perUnitWei,gwei:formatWei(perUnitWei,9)};
+}
+function affordability(sendEthStr,feeWei,balanceEthStr){
+  const send=toWei(sendEthStr||"0",18);
+  const bal=toWei(balanceEthStr,18);
+  const needed=send+feeWei;
+  return {sendWei:send,neededWei:needed,balanceWei:bal,ok:bal>=needed,leftoverWei:bal-needed};
+}
+// --- Keccak-256 (original Keccak padding, as Ethereum uses) ---
+const KECCAK_RC=[0x0000000000000001n,0x0000000000008082n,0x800000000000808an,0x8000000080008000n,0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,0x000000008000808bn,0x800000000000008bn,0x8000000000008089n,0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,0x000000000000800an,0x800000008000000an,0x8000000080008081n,0x8000000000008080n,0x0000000080000001n,0x8000000080008008n];
+const KECCAK_ROTC=[1,3,6,10,15,21,28,36,45,55,2,14,27,41,56,8,25,43,62,18,39,61,20,44];
+const KECCAK_PILN=[10,7,11,17,18,3,5,16,8,21,24,4,15,23,19,13,12,2,20,14,22,9,6,1];
+const MASK64=(1n<<64n)-1n;
+function rotl64(x,n){const b=BigInt(n);return ((x<<b)|(x>>(64n-b)))&MASK64;}
+function keccakF(st){
+  for(let round=0;round<24;round++){
+    const bc=new Array(5);
+    for(let i=0;i<5;i++)bc[i]=st[i]^st[i+5]^st[i+10]^st[i+15]^st[i+20];
+    for(let i=0;i<5;i++){
+      const t=bc[(i+4)%5]^rotl64(bc[(i+1)%5],1);
+      for(let j=0;j<25;j+=5)st[j+i]=(st[j+i]^t)&MASK64;
+    }
+    let t=st[1];
+    for(let i=0;i<24;i++){
+      const j=KECCAK_PILN[i];const tmp=st[j];
+      st[j]=rotl64(t,KECCAK_ROTC[i]);t=tmp;
+    }
+    for(let j=0;j<25;j+=5){
+      for(let i=0;i<5;i++)bc[i]=st[j+i];
+      for(let i=0;i<5;i++)st[j+i]=(st[j+i]^((~bc[(i+1)%5])&bc[(i+2)%5]))&MASK64;
+    }
+    st[0]=(st[0]^KECCAK_RC[round])&MASK64;
+  }
+}
+function keccak256Hex(ascii){
+  const rate=136;
+  const bytes=[];
+  for(let i=0;i<ascii.length;i++)bytes.push(ascii.charCodeAt(i)&0xff);
+  bytes.push(0x01);
+  while(bytes.length%rate!==rate-1)bytes.push(0x00);
+  bytes.push(0x80);
+  const st=new Array(25).fill(0n);
+  for(let off=0;off<bytes.length;off+=rate){
+    for(let i=0;i<rate;i++){
+      const lane=Math.floor(i/8),shift=BigInt((i%8)*8);
+      st[lane]=(st[lane]^(BigInt(bytes[off+i])<<shift))&MASK64;
+    }
+    keccakF(st);
+  }
+  let out="";
+  for(let i=0;i<32;i++){
+    const lane=Math.floor(i/8),shift=BigInt((i%8)*8);
+    out+=Number((st[lane]>>shift)&0xffn).toString(16).padStart(2,"0");
+  }
+  return out;
+}
+function checksumAddress(addr){
+  const lower=String(addr).trim().toLowerCase().replace(/^0x/,"");
+  if(!/^[0-9a-f]{40}$/.test(lower)) throw new Error("Address must be 0x followed by exactly 40 hex characters.");
+  const hash=keccak256Hex(lower);
+  let out="0x";
+  for(let i=0;i<40;i++){
+    out+=(parseInt(hash[i],16)>=8)?lower[i].toUpperCase():lower[i];
+  }
+  return out;
+}
+function validateAddress(addr){
+  const s=String(addr).trim();
+  if(s==="")return{ok:false,kind:"empty",message:"Paste an address to check it."};
+  if(!/^0x[0-9a-fA-F]{40}$/.test(s)){
+    let why="An Ethereum address is 0x followed by exactly 40 characters (0-9, a-f).";
+    if(!/^0x/i.test(s))why="It does not start with 0x. "+why;
+    else if(s.length!==42)why="It has "+(s.length-2)+" characters after 0x, not 40. "+why;
+    else why="It contains characters that are not hex (0-9, a-f). "+why;
+    return{ok:false,kind:"bad-format",message:why};
+  }
+  const body=s.slice(2);
+  const checksummed=checksumAddress(s);
+  const isZero=/^0{40}$/.test(body);
+  const hasLower=/[a-f]/.test(body),hasUpper=/[A-F]/.test(body);
+  if(hasLower&&hasUpper){
+    if(s===checksummed)return{ok:true,kind:"checksummed",checksummed:checksummed,isZero:isZero,
+      message:"Checksum is correct — the BIG/small letter pattern matches exactly, so it was almost certainly copied without a typo."};
+    return{ok:false,kind:"bad-checksum",checksummed:checksummed,isZero:isZero,
+      message:"Checksum does NOT match. One or more letters have the wrong case — this address was probably copied or typed wrong. Do not send to it. The correct checksum form of these characters would be shown below, but first re-copy the address from the source."};
+  }
+  return{ok:true,kind:hasUpper?"all-upper":"all-lower",checksummed:checksummed,isZero:isZero,
+    message:"Format is valid, but it has no checksum (all "+(hasUpper?"BIG":"small")+" letters), so a typo would be invisible. The checksummed form below is safer to share."};
+}
+function mulberry32(seed){
+  let a=seed>>>0;
+  return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+}
+const QUIZ_FACTS=[
+ {q:"How many wei are in 1 gwei?",right:"1,000,000,000 (one billion)",wrong:["1,000","1,000,000 (one million)","100"],why:"Gwei = giga-wei = 10^9 wei."},
+ {q:"A simple ETH send always uses how many gas units?",right:"21,000",wrong:["2,100","210,000","It changes every block"],why:"21,000 is fixed by the protocol for a plain transfer."},
+ {q:"Gas price is 20 gwei and a send uses 21,000 units. The fee is…",right:"0.00042 ETH",wrong:["0.0042 ETH","420 ETH","0.000042 ETH"],why:"21,000 × 20 gwei = 420,000 gwei = 0.00042 ETH."},
+ {q:"Your max fee is above base fee + tip. What do you pay?",right:"Only base fee + tip — the rest is refunded",wrong:["The full max fee","Half the max fee","Nothing"],why:"Max fee is a cap, not the price."},
+ {q:"A transaction fails on-chain. The gas fee…",right:"Is still paid — the work was done",wrong:["Is fully refunded","Is paid by the receiver","Is paid by the validator"],why:"Failed work still used network resources."},
+ {q:"The BIG/small letters in an address like 0x5aAe… are…",right:"A checksum that catches copying typos",wrong:["Random decoration","The owner's initials","A secret code"],why:"EIP-55: letter case encodes a checksum."},
+ {q:"1 ETH equals how many gwei?",right:"1,000,000,000 (one billion)",wrong:["1,000,000 (one million)","1,000","100,000"],why:"1 ETH = 10^18 wei and 1 gwei = 10^9 wei, so 1 ETH = 10^9 gwei."},
+ {q:"The base fee is…",right:"Set by the network and burned",wrong:["Set by your wallet","Paid to the receiver","Always 1 gwei"],why:"It rises when blocks are full, falls when empty, and is destroyed."}
+];
+function makeQuiz(seed,count){
+  const rnd=mulberry32(seed);
+  const idx=QUIZ_FACTS.map((_,i)=>i);
+  for(let i=idx.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));const t=idx[i];idx[i]=idx[j];idx[j]=t;}
+  return idx.slice(0,count||5).map(i=>{
+    const f=QUIZ_FACTS[i];
+    const opts=[f.right].concat(f.wrong);
+    for(let k=opts.length-1;k>0;k--){const j=Math.floor(rnd()*(k+1));const t=opts[k];opts[k]=opts[j];opts[j]=t;}
+    return{q:f.q,options:opts,answer:opts.indexOf(f.right),why:f.why};
+  });
+}
+// CORE-END
+// --- UI ---
+const $=id=>document.getElementById(id);
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("main section").forEach(s=>s.classList.toggle("on",s.id==="tab-"+b.dataset.t));
+});
+const fromSel=$("fromUnit");
+UNITS.forEach(u=>{const o=document.createElement("option");o.value=u.id;o.textContent=u.name+(u.note?" — "+u.note:"");fromSel.appendChild(o);});
+fromSel.value="ether";
+function renderConvert(){
+  $("convErr").textContent="";
+  try{
+    const r=convertAll($("amt").value,fromSel.value);
+    $("convBody").innerHTML=r.rows.map(row=>
+      "<tr"+(row.id===fromSel.value?' class="hl"':"")+"><td>"+row.name+"</td><td class='num'>"+groupDigits(row.value)+"</td><td>"+row.also+"</td></tr>").join("");
+    $("hexOut").textContent=weiToHex(r.wei);
+  }catch(e){$("convErr").textContent=e.message;$("convBody").innerHTML="";$("hexOut").textContent="—";}
+}
+$("amt").oninput=renderConvert;fromSel.onchange=renderConvert;
+document.querySelectorAll("#quickAmts button").forEach(b=>b.onclick=()=>{$("amt").value=b.dataset.a;fromSel.value=b.dataset.u;renderConvert();});
+renderConvert();
+
+let feeStyle="eip1559";
+const presetBox=$("presets");
+GAS_PRESETS.forEach(p=>{
+  const b=document.createElement("button");
+  b.textContent=p.label+" · "+p.units.toLocaleString("en-US");
+  b.title=p.note;
+  b.onclick=()=>{$("gasUnits").value=p.units;renderGas();};
+  presetBox.appendChild(b);
+});
+document.querySelectorAll("#feeStyle button").forEach(b=>b.onclick=()=>{
+  feeStyle=b.dataset.s;
+  document.querySelectorAll("#feeStyle button").forEach(x=>x.style.borderColor=x===b?"var(--acc)":"");
+  $("eipFields").style.display=feeStyle==="eip1559"?"":"none";
+  $("legacyFields").style.display=feeStyle==="legacy"?"":"none";
+  renderGas();
+});
+function currentFeeWei(){
+  if(feeStyle==="eip1559"){
+    const r=eip1559($("gasUnits").value,$("baseFee").value,$("tip").value,$("maxFee").value);
+    return{feeWei:r.expectedFeeWei,r:r};
+  }
+  const r=legacyFee($("gasUnits").value,$("gasPrice").value);
+  return{feeWei:r.feeWei,r:r};
+}
+function renderGas(){
+  $("gasErr").textContent="";$("gasWarn").textContent="";
+  let fee;
+  try{
+    const c=currentFeeWei();fee=c.feeWei;const r=c.r;
+    const eth=formatWei(fee,18);
+    let big=groupDigits(eth)+" ETH fee";
+    const price=$("ethPrice").value.trim();
+    if(price)big+="  ≈  "+formatUSD(fee,price);
+    $("gasBig").textContent=big;
+    if(feeStyle==="eip1559"){
+      $("gasSub").textContent="You pay "+formatWei(r.effectiveWeiPerUnit,9)+" gwei per unit (base + tip, capped by your max). "+
+        "Worst case at your cap: "+groupDigits(formatWei(r.maxFeeWei,18))+" ETH. Refunded if unused: "+groupDigits(formatWei(r.refundWei,18))+" ETH.";
+      if(r.stuck)$("gasWarn").textContent="⚠ Your max fee is below the base fee — this transaction would wait (stuck) until the base fee falls or you raise the cap.";
+      else if(r.capped)$("gasWarn").textContent="⚠ Base fee + tip is above your cap, so you pay your cap — the tip effectively shrinks and the transaction may be picked later.";
+    }else{
+      $("gasSub").textContent=groupDigits(r.units.toString())+" units × "+$("gasPrice").value+" gwei = "+groupDigits(formatWei(fee,9))+" gwei exactly.";
+    }
+  }catch(e){
+    $("gasErr").textContent=e.message;$("gasBig").textContent="—";$("gasSub").textContent="";
+    $("affordOut").textContent="Fix the fee inputs above first.";$("budgetOut").textContent="";return;
+  }
+  // affordability
+  try{
+    if($("balance").value.trim()===""){$("affordOut").textContent="Type your balance to check send amount + fee together.";}
+    else{
+      const a=affordability($("sendAmt").value||"0",fee,$("balance").value);
+      $("affordOut").innerHTML=a.ok
+        ?"<span class='ok'>✓ Enough.</span> Send + fee = "+groupDigits(formatWei(a.neededWei,18))+" ETH; left after: "+groupDigits(formatWei(a.leftoverWei,18))+" ETH."
+        :"<span class='warn'>✕ Not enough.</span> Send + fee = "+groupDigits(formatWei(a.neededWei,18))+" ETH but balance is "+groupDigits(formatWei(a.balanceWei,18))+" ETH — short by "+groupDigits(formatWei(-a.leftoverWei,18))+" ETH. The wallet would refuse or the transaction would fail.";
+    }
+  }catch(e){$("affordOut").textContent=e.message;}
+  // budget reverse
+  try{
+    if($("budgetUsd").value.trim()===""||$("ethPrice").value.trim()===""){
+      $("budgetOut").textContent="Needs a fee budget and the ETH price above. Tells you the most gwei you can offer and stay inside the budget.";
+    }else{
+      const m=maxGasPriceGwei($("budgetUsd").value,$("ethPrice").value,$("gasUnits").value);
+      $("budgetOut").innerHTML="Budget = "+groupDigits(formatWei(m.budgetWei,18))+" ETH. Highest gas price inside it: <b>"+groupDigits(m.gwei)+" gwei</b> per unit.";
+    }
+  }catch(e){$("budgetOut").textContent=e.message;}
+}
+["gasUnits","ethPrice","baseFee","tip","maxFee","gasPrice","sendAmt","balance","budgetUsd"].forEach(id=>$(id).oninput=renderGas);
+renderGas();
+
+function renderAddr(){
+  const v=$("addrIn").value;
+  if(v.trim()===""){$("addrOut").innerHTML="";return;}
+  const r=validateAddress(v);
+  let html="<p class='"+(r.ok?"ok":"warn")+"'>"+(r.ok?"✓ ":"✕ ")+r.message+"</p>";
+  if(r.checksummed)html+="<p>Checksummed form:<br><span class='mono'>"+r.checksummed+"</span></p>";
+  if(r.isZero)html+="<p class='warn'>⚠ This is the zero address (all zeros). Sending here usually burns the funds forever.</p>";
+  $("addrOut").innerHTML=html;
+}
+$("addrIn").oninput=renderAddr;
+$("addrDemo").onclick=()=>{$("addrIn").value="0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";renderAddr();};
+$("addrDemoBad").onclick=()=>{$("addrIn").value="0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAEd";renderAddr();};
+
+let quiz=[],quizDone=0,quizScore=0;
+function renderQuiz(){
+  quiz=makeQuiz(Date.now()%1000000000,5);quizDone=0;quizScore=0;
+  $("quizBox").innerHTML=quiz.map((q,qi)=>
+    "<p><b>"+(qi+1)+". "+q.q+"</b></p>"+
+    q.options.map((o,oi)=>"<button class='quizopt' data-q='"+qi+"' data-o='"+oi+"'>"+o+"</button>").join("")+
+    "<p class='sub' id='why"+qi+"'></p>").join("")+"<p id='quizScore' class='big'></p>";
+  document.querySelectorAll(".quizopt").forEach(b=>b.onclick=()=>{
+    const qi=+b.dataset.q,oi=+b.dataset.o,q=quiz[qi];
+    if(b.parentNode.querySelector(".right,.wrong"))return;
+    document.querySelectorAll(".quizopt[data-q='"+qi+"']").forEach(x=>{
+      if(+x.dataset.o===q.answer)x.classList.add("right");
+      else if(x===b)x.classList.add("wrong");
+      x.disabled=true;
+    });
+    $("why"+qi).textContent=q.why;
+    quizDone++;if(oi===q.answer)quizScore++;
+    if(quizDone===quiz.length)$("quizScore").textContent="Score: "+quizScore+" / "+quiz.length;
+  });
+}
+$("quizNew").onclick=renderQuiz;
+renderQuiz();
+</script>
+</body>
+</html>
